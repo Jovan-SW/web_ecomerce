@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailClient from "./ProductDetailClient";
 import { getProductBySlug, getRelatedProducts } from "@/services";
+import { safeJsonLd } from "@/utils/security";
 
 export const revalidate = 60;
 
@@ -133,7 +134,7 @@ export default async function ProductDetailPage(props: PageProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(productJsonLd) }}
       />
       <Suspense
         fallback={

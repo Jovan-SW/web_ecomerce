@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useTransition } from "react";
+import React, { useState, useEffect, useMemo, useRef, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchBar, ProductGrid, Button, ScrollReveal } from "@/components";
 import type { ProductWithDetails, Category } from "@/types/database";
-import type { ProductSortOption } from "@/services";
+import { parseProductSortOption, type ProductSortOption } from "@/services/products";
 import { searchProducts, DEFAULT_TRENDING_KEYWORDS } from "@/utils/search";
 
 export interface ProductsClientProps {
@@ -30,28 +30,42 @@ export default function ProductsClient({
   initialProducts,
   categories,
   initialQuery = "",
-  initialCategory = "all",
-  initialSort = "newest",
 }: ProductsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // State pencarian, kategori aktif, dan sorting
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [selectedSort, setSelectedSort] = useState<ProductSortOption>(initialSort);
+  // Sumber kebenaran URL langsung dari searchParams agar penghapusan filter tidak kembali ke initial* SSR
+  const urlQuery = searchParams.get("q") ?? "";
+  const selectedCategory = searchParams.get("category") || "all";
+  const selectedSort = parseProductSortOption(searchParams.get("sort"), "newest");
 
-  // Sinkronisasi kategori dan pencarian saat URL berubah (misal navigasi dari Navbar)
+  // State input pencarian lokal agar mengetik spasi / cepat tidak terpotong oleh transisi URL
+  const [searchQuery, setSearchQuery] = useState(urlQuery || initialQuery);
+  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
+  if (urlQuery !== prevUrlQuery) {
+    setPrevUrlQuery(urlQuery);
+    if (urlQuery !== searchQuery.trim()) {
+      setSearchQuery(urlQuery);
+    }
+  }
+
   useEffect(() => {
-    const cat = searchParams.get("category") || "all";
-    setSelectedCategory((prev) => (prev !== cat ? cat : prev));
-    const q = searchParams.get("q") || "";
-    setSearchQuery((prev) => (prev !== q ? q : prev));
-  }, [searchParams]);
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
 
   // Helper untuk sinkronisasi query string ke URL tanpa page reload
   const updateUrlParams = (newQuery: string, newCat: string, newSort: string) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+
     const params = new URLSearchParams(searchParams.toString());
 
     if (newQuery.trim()) {
@@ -80,17 +94,19 @@ export default function ProductsClient({
     });
   };
 
-  // Handler perubahan search bar
+  // Handler perubahan search bar (debounce sinkronisasi URL agar spasi tidak hilang)
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
-    updateUrlParams(val, selectedCategory, selectedSort);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      updateUrlParams(val, selectedCategory, selectedSort);
+    }, 250);
   };
 
   const handleSearchSubmit = (val: string) => {
     setSearchQuery(val);
-    // Saat user submit pencarian baru atau klik keyword tren, reset kategori ke "all"
-    // agar pencarian menyisir seluruh katalog Jovique tanpa terkunci di kategori lama
-    setSelectedCategory("all");
     updateUrlParams(val, "all", selectedSort);
   };
 
@@ -101,22 +117,22 @@ export default function ProductsClient({
 
   // Handler pemilihan kategori
   const handleCategorySelect = (slug: string) => {
-    setSelectedCategory(slug);
     updateUrlParams(searchQuery, slug, selectedSort);
   };
 
   // Handler pengurutan
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const sortVal = e.target.value as ProductSortOption;
-    setSelectedSort(sortVal);
+    const sortVal = parseProductSortOption(e.target.value, "newest");
     updateUrlParams(searchQuery, selectedCategory, sortVal);
   };
 
   // Reset semua filter & pencarian
   const handleResetFilters = () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     setSearchQuery("");
-    setSelectedCategory("all");
-    setSelectedSort("newest");
     router.replace("/products", { scroll: false });
   };
 
@@ -416,7 +432,6 @@ export default function ProductsClient({
                         key={`side-sort-${opt.value}`}
                         type="button"
                         onClick={() => {
-                          setSelectedSort(opt.value);
                           updateUrlParams(searchQuery, selectedCategory, opt.value);
                         }}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer text-left ${

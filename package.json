@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --test tests/*.test.mjs",
     "update-types": "npx supabase gen types typescript --project-id \"shonzrfxxhppopwtpuvm\" --schema public > types/database.ts"
   },
   "dependencies": {

@@ -9,6 +9,24 @@ export type ProductSortOption =
   | "rating"
   | "name-asc";
 
+const VALID_PRODUCT_SORT_OPTIONS = new Set<ProductSortOption>([
+  "newest",
+  "price-asc",
+  "price-desc",
+  "rating",
+  "name-asc",
+]);
+
+export function parseProductSortOption(
+  raw: string | null | undefined,
+  fallback: ProductSortOption = "newest"
+): ProductSortOption {
+  if (raw && VALID_PRODUCT_SORT_OPTIONS.has(raw as ProductSortOption)) {
+    return raw as ProductSortOption;
+  }
+  return fallback;
+}
+
 export interface GetProductsParams {
   categorySlug?: string;
   categoryId?: string;
@@ -123,9 +141,17 @@ export async function getProducts(
         `tagline.ilike.%${term}%`,
         `description.ilike.%${term}%`,
       ]);
-      if (orClauses.length > 0) {
-        query = query.or(orClauses.join(","));
+      if (orClauses.length === 0) {
+        return {
+          data: [],
+          totalCount: 0,
+          page: Math.max(1, page),
+          limit: Math.max(1, limit),
+          totalPages: 0,
+          hasMore: false,
+        };
       }
+      query = query.or(orClauses.join(","));
     }
 
     // 6. Sorting

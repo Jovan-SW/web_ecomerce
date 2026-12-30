@@ -15,7 +15,6 @@ import type { User } from "@supabase/supabase-js";
 import type { ProductWithDetails, WishlistWithProduct } from "@/types/database";
 import {
   getUserWishlist,
-  getUserWishlistIds,
   addToWishlist,
   removeFromWishlist as removeWishlistFromDb,
 } from "@/services/wishlist";
@@ -56,8 +55,11 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [toasts, setToasts] = useState<ToastState[]>([]);
   const toastCountRef = useRef(0);
+  // Guard isolasi antar-user & cegah race condition saat ganti akun / logout
+  const loadRequestIdRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
+  const pendingToggleIdsRef = useRef<Set<string>>(new Set());
 
-  // Helper untuk menampilkan toast notification
   const showToast = useCallback(
     (
       message: string,
@@ -66,7 +68,10 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       actionHref?: string
     ) => {
       const id = ++toastCountRef.current;
-      setToasts((prev) => [...prev, { id, message, type, actionLabel, actionHref }]);
+      setToasts((prev) => [
+        ...prev.slice(-2),
+        { id, message, type, actionLabel, actionHref },
+      ]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, 3500);
@@ -74,53 +79,64 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Muat data wishlist dari Supabase
+  // Muat data wishlist milik user aktif (1 query tunggal agar count & items selalu sinkron)
   const loadWishlistData = useCallback(async (currentUserId: string) => {
+    const reqId = ++loadRequestIdRef.current;
     setIsLoading(true);
     try {
-      const [ids, items] = await Promise.all([
-        getUserWishlistIds(currentUserId),
-        getUserWishlist(currentUserId),
-      ]);
-      setWishlistIds(ids);
+      const items = await getUserWishlist(currentUserId);
+      // Abaikan hasil jika user sudah logout atau berganti ke akun lain
+      if (
+        reqId !== loadRequestIdRef.current ||
+        activeUserIdRef.current !== currentUserId
+      ) {
+        return;
+      }
       setWishlistItems(items);
+      setWishlistIds(items.map((item) => item.product_id));
     } catch (err) {
       console.error("Gagal memuat wishlist dari Supabase:", err);
     } finally {
-      setIsLoading(false);
+      if (reqId === loadRequestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
-  // Monitor status autentikasi Supabase
+  // Monitor status autentikasi Supabase dengan isolasi state ketat antar user
   useEffect(() => {
     const supabase = createClient();
 
-    // 1. Cek sesi saat inisialisasi
-    supabase.auth.getUser().then(({ data }) => {
-      const currentUser = data?.user ?? null;
+    const syncAuthUser = (currentUser: User | null) => {
+      const prevUserId = activeUserIdRef.current;
+      const nextUserId = currentUser?.id ?? null;
+      activeUserIdRef.current = nextUserId;
       setUser(currentUser);
-      if (currentUser) {
-        loadWishlistData(currentUser.id);
-      } else {
+
+      if (!nextUserId) {
+        // Batalkan semua request in-flight milik user sebelumnya
+        loadRequestIdRef.current++;
+        pendingToggleIdsRef.current.clear();
         setWishlistIds([]);
         setWishlistItems([]);
         setIsLoading(false);
+        return;
       }
-    });
 
-    // 2. Pasang listener event auth
+      // Jika berganti dari user lain, kosongkan data user sebelumnya seketika
+      if (prevUserId && prevUserId !== nextUserId) {
+        pendingToggleIdsRef.current.clear();
+        setWishlistIds([]);
+        setWishlistItems([]);
+      }
+
+      loadWishlistData(nextUserId);
+    };
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      if (currentUser) {
-        loadWishlistData(currentUser.id);
-      } else {
-        setWishlistIds([]);
-        setWishlistItems([]);
-        setIsLoading(false);
-      }
+      syncAuthUser(session?.user ?? null);
     });
 
     return () => {
@@ -128,7 +144,6 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadWishlistData]);
 
-  // Fungsi cek apakah suatu produk sudah di-wishlist
   const isWishlisted = useCallback(
     (productId: string): boolean => {
       return wishlistIds.includes(productId);
@@ -136,13 +151,12 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     [wishlistIds]
   );
 
-  // Toggle wishlist (tambah atau hapus) dengan verifikasi login
+  // Toggle wishlist (tambah atau hapus) dengan verifikasi login & anti-double-click
   const toggleWishlist = useCallback(
     async (
       productId: string,
       product?: ProductWithDetails
     ): Promise<boolean> => {
-      // 1. Validasi Autentikasi Pengguna
       if (!user) {
         showToast(
           "Silakan masuk ke akun Anda untuk menyimpan koleksi ke wishlist",
@@ -151,105 +165,140 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
           `/auth/login?redirect=${encodeURIComponent(pathname || "/products")}`
         );
 
-        // Arahkan ke halaman login
-        setTimeout(() => {
-          router.push(
-            `/auth/login?redirect=${encodeURIComponent(pathname || "/products")}`
-          );
-        }, 800);
+        router.push(
+          `/auth/login?redirect=${encodeURIComponent(pathname || "/products")}`
+        );
 
         return false;
       }
 
+      // Cegah klik ganda bersamaan untuk produk yang sama
+      if (pendingToggleIdsRef.current.has(productId)) {
+        return wishlistIds.includes(productId);
+      }
+
+      const targetUserId = user.id;
       const alreadyWishlisted = wishlistIds.includes(productId);
+      const prevIds = [...wishlistIds];
+      const prevItems = [...wishlistItems];
 
-      if (alreadyWishlisted) {
-        // OPTIMISTIC UPDATE: Hapus seketika dari state lokal
-        setWishlistIds((prev) => prev.filter((id) => id !== productId));
-        setWishlistItems((prev) =>
-          prev.filter((item) => item.product_id !== productId)
-        );
-        showToast("Dihapus dari Wishlist", "info");
+      pendingToggleIdsRef.current.add(productId);
 
-        try {
-          await removeWishlistFromDb(user.id, productId);
+      try {
+        if (alreadyWishlisted) {
+          // Optimistic remove
+          setWishlistIds((prev) => prev.filter((id) => id !== productId));
+          setWishlistItems((prev) =>
+            prev.filter((item) => item.product_id !== productId)
+          );
+
+          await removeWishlistFromDb(targetUserId, productId);
+
+          if (activeUserIdRef.current === targetUserId) {
+            showToast("Dihapus dari Wishlist", "info");
+          }
           return false;
-        } catch (err) {
-          // Revert jika gagal di server
-          console.error("Gagal menghapus wishlist di Supabase:", err);
-          setWishlistIds((prev) => [...prev, productId]);
-          showToast("Gagal memperbarui wishlist. Silakan coba lagi.", "error");
-          return true;
-        }
-      } else {
-        // OPTIMISTIC UPDATE: Tambahkan seketika ke state lokal
-        setWishlistIds((prev) => [...prev, productId]);
-        if (product) {
-          const optimisticWishlistItem: WishlistWithProduct = {
-            id: `temp-${Date.now()}`,
-            user_id: user.id,
-            product_id: productId,
-            created_at: new Date().toISOString(),
-            product,
-          };
-          setWishlistItems((prev) => [optimisticWishlistItem, ...prev]);
-        }
-        showToast(
-          "Koleksi berhasil disimpan ke Wishlist",
-          "success",
-          "Lihat Wishlist",
-          "/wishlist"
-        );
+        } else {
+          // Optimistic add
+          setWishlistIds((prev) =>
+            prev.includes(productId) ? prev : [...prev, productId]
+          );
+          if (product) {
+            const optimisticWishlistItem: WishlistWithProduct = {
+              id: `temp-${Date.now()}`,
+              user_id: targetUserId,
+              product_id: productId,
+              created_at: new Date().toISOString(),
+              product,
+            };
+            setWishlistItems((prev) => [
+              optimisticWishlistItem,
+              ...prev.filter((i) => i.product_id !== productId),
+            ]);
+          }
 
-        try {
-          const inserted = await addToWishlist(user.id, productId);
-          if (inserted) {
-            // Update ID asli dari Supabase jika ada
+          const inserted = await addToWishlist(targetUserId, productId);
+
+          if (activeUserIdRef.current !== targetUserId) {
+            return false;
+          }
+
+          if (inserted && product) {
             setWishlistItems((prev) =>
               prev.map((item) =>
                 item.product_id === productId ? { ...item, id: inserted.id } : item
               )
             );
+          } else {
+            // Sinkronkan penuh jika `product` tidak disediakan atau row sudah ada
+            await loadWishlistData(targetUserId);
           }
-          return true;
-        } catch (err) {
-          // Revert jika gagal di server
-          console.error("Gagal menambahkan wishlist di Supabase:", err);
-          setWishlistIds((prev) => prev.filter((id) => id !== productId));
-          setWishlistItems((prev) =>
-            prev.filter((item) => item.product_id !== productId)
+
+          showToast(
+            "Koleksi berhasil disimpan ke Wishlist",
+            "success",
+            "Lihat Wishlist",
+            "/wishlist"
           );
-          showToast("Gagal menyimpan ke wishlist. Silakan coba lagi.", "error");
-          return false;
+          return true;
         }
+      } catch (err) {
+        console.error("Gagal memperbarui wishlist di Supabase:", err);
+        // Rollback penuh BOTH wishlistIds & wishlistItems jika masih user yang sama
+        if (activeUserIdRef.current === targetUserId) {
+          setWishlistIds(prevIds);
+          setWishlistItems(prevItems);
+          showToast(
+            alreadyWishlisted
+              ? "Gagal menghapus dari wishlist. Silakan coba lagi."
+              : "Gagal menyimpan ke wishlist. Silakan coba lagi.",
+            "error"
+          );
+        }
+        return alreadyWishlisted;
+      } finally {
+        pendingToggleIdsRef.current.delete(productId);
       }
     },
-    [user, wishlistIds, pathname, router, showToast]
+    [user, wishlistIds, wishlistItems, pathname, router, showToast, loadWishlistData]
   );
 
   // Hapus produk dari wishlist
   const removeFromWishlist = useCallback(
     async (productId: string): Promise<boolean> => {
       if (!user) return false;
+      if (pendingToggleIdsRef.current.has(productId)) return false;
 
-      // Optimistic delete
+      const targetUserId = user.id;
+      const prevIds = [...wishlistIds];
+      const prevItems = [...wishlistItems];
+
+      pendingToggleIdsRef.current.add(productId);
+
       setWishlistIds((prev) => prev.filter((id) => id !== productId));
       setWishlistItems((prev) =>
         prev.filter((item) => item.product_id !== productId)
       );
-      showToast("Produk dihapus dari wishlist", "info");
 
       try {
-        await removeWishlistFromDb(user.id, productId);
+        await removeWishlistFromDb(targetUserId, productId);
+        if (activeUserIdRef.current === targetUserId) {
+          showToast("Produk dihapus dari wishlist", "info");
+        }
         return true;
       } catch (err) {
         console.error("Gagal menghapus wishlist:", err);
-        showToast("Gagal menghapus produk. Silakan coba lagi.", "error");
-        if (user) loadWishlistData(user.id);
+        if (activeUserIdRef.current === targetUserId) {
+          setWishlistIds(prevIds);
+          setWishlistItems(prevItems);
+          showToast("Gagal menghapus produk. Silakan coba lagi.", "error");
+        }
         return false;
+      } finally {
+        pendingToggleIdsRef.current.delete(productId);
       }
     },
-    [user, showToast, loadWishlistData]
+    [user, wishlistIds, wishlistItems, showToast]
   );
 
   const refreshWishlist = useCallback(async () => {

@@ -60,12 +60,16 @@ const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
       }
     };
 
-    // Shortcut keyboard global: Tekan ⌘K (Mac) atau Ctrl+K (Windows) untuk langsung fokus ke SearchBar
+    // Shortcut keyboard global: Tekan ⌘K (Mac) atau Ctrl+K (Windows) untuk langsung fokus ke SearchBar yang terlihat
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-          e.preventDefault();
-          inputRef.current?.focus();
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          if (e.defaultPrevented) return;
+          const input = inputRef.current;
+          if (input && input.offsetParent !== null) {
+            e.preventDefault();
+            input.focus();
+          }
         }
         if (e.key === "Escape" && isFocused) {
           inputRef.current?.blur();

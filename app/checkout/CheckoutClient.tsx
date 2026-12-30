@@ -6,7 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { Button } from "@/components";
 import { getProductById } from "@/services/products";
-import { createOrder, type CreateOrderItemInput } from "@/services/orders";
+import { submitServerOrder } from "@/services/orders";
+import { PAYMENT_METHODS, parseSafeQuantity } from "@/utils/checkout";
+import { getVariantStock } from "@/utils/cart";
+import { sanitizeExternalUrl } from "@/utils/security";
 import type { ProductWithDetails, OrderWithItems } from "@/types/database";
 
 function formatRupiah(amount: number): string {
@@ -17,121 +20,6 @@ function formatRupiah(amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount);
 }
-
-// Data Pilihan Metode Pembayaran
-interface PaymentMethodOption {
-  id: string;
-  category: "ewallet" | "va" | "qris";
-  name: string;
-  providerName: string;
-  shortDesc: string;
-  badge?: string;
-  colorHex: string;
-  accountPrefix?: string;
-}
-
-const PAYMENT_METHODS: PaymentMethodOption[] = [
-  // Virtual Account
-  {
-    id: "va_bca",
-    category: "va",
-    name: "BCA Virtual Account",
-    providerName: "Bank Central Asia",
-    shortDesc: "Bayar instan melalui BCA Mobile, KlikBCA, atau ATM BCA",
-    badge: "Paling Populer",
-    colorHex: "#005CAB",
-    accountPrefix: "80777",
-  },
-  {
-    id: "va_mandiri",
-    category: "va",
-    name: "Mandiri Virtual Account",
-    providerName: "Bank Mandiri",
-    shortDesc: "Bayar via Livin by Mandiri atau ATM Mandiri",
-    colorHex: "#003876",
-    accountPrefix: "88708",
-  },
-  {
-    id: "va_bni",
-    category: "va",
-    name: "BNI Virtual Account",
-    providerName: "Bank Negara Indonesia",
-    shortDesc: "Bayar via BNI Mobile Banking atau ATM BNI",
-    colorHex: "#F15A24",
-    accountPrefix: "988",
-  },
-  {
-    id: "va_bri",
-    category: "va",
-    name: "BRI Virtual Account (BRIVA)",
-    providerName: "Bank Rakyat Indonesia",
-    shortDesc: "Bayar via aplikasi BRImo atau ATM BRI",
-    colorHex: "#00529C",
-    accountPrefix: "12800",
-  },
-  {
-    id: "va_permata",
-    category: "va",
-    name: "Permata Virtual Account",
-    providerName: "PermataBank",
-    shortDesc: "Bayar via PermataMobile X atau ATM Permata",
-    colorHex: "#008850",
-    accountPrefix: "8528",
-  },
-  // E-Wallet
-  {
-    id: "ewallet_gopay",
-    category: "ewallet",
-    name: "GoPay",
-    providerName: "Gojek Ecosystem",
-    shortDesc: "Konfirmasi instan di aplikasi Gojek / GoPay",
-    badge: "Praktis",
-    colorHex: "#00AA13",
-  },
-  {
-    id: "ewallet_ovo",
-    category: "ewallet",
-    name: "OVO",
-    providerName: "OVO Payment",
-    shortDesc: "Push notification pembayaran ke aplikasi OVO",
-    colorHex: "#4C2A86",
-  },
-  {
-    id: "ewallet_dana",
-    category: "ewallet",
-    name: "DANA",
-    providerName: "DANA Indonesia",
-    shortDesc: "Verifikasi saldo dompet digital akun DANA",
-    badge: "Favorit",
-    colorHex: "#118EEA",
-  },
-  {
-    id: "ewallet_shopeepay",
-    category: "ewallet",
-    name: "ShopeePay",
-    providerName: "Sea Limited",
-    shortDesc: "Bayar mudah dengan verifikasi aplikasi Shopee",
-    colorHex: "#EE4D2D",
-  },
-  {
-    id: "ewallet_linkaja",
-    category: "ewallet",
-    name: "LinkAja",
-    providerName: "Telkomsel / Finarya",
-    shortDesc: "Bayar via aplikasi LinkAja",
-    colorHex: "#ED1C24",
-  },
-  // QRIS
-  {
-    id: "qris",
-    category: "qris",
-    name: "QRIS Nasional",
-    providerName: "Semua Aplikasi Pembayaran",
-    shortDesc: "Pindai kode QR dari BCA, GoPay, OVO, DANA, dll.",
-    badge: "Scan QR",
-    colorHex: "#E11931",
-  },
-];
 
 interface CheckoutItem {
   id: string;
@@ -147,18 +35,28 @@ interface CheckoutItem {
 export default function CheckoutClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { cartItems, user, isLoading: isCartLoading } = useCart();
+  const { cartItems, user, isLoading: isCartLoading, refreshCart } = useCart();
 
   // State mode pembelian: dari keranjang atau 'Beli Langsung'
   const isBuyNow = searchParams.get("buyNow") === "true";
   const buyNowProductId = searchParams.get("productId");
   const buyNowSize = searchParams.get("size") || "M";
   const buyNowColor = searchParams.get("color") || "Default";
-  const buyNowQty = parseInt(searchParams.get("qty") || "1", 10);
+  const buyNowRawQty = searchParams.get("qty");
 
   // State data produk Buy Now
   const [buyNowProduct, setBuyNowProduct] = useState<ProductWithDetails | null>(null);
   const [isLoadingBuyNow, setIsLoadingBuyNow] = useState<boolean>(Boolean(isBuyNow && buyNowProductId));
+
+  const buyNowStock = useMemo(() => {
+    return getVariantStock(buyNowProduct, buyNowSize, buyNowColor);
+  }, [buyNowProduct, buyNowSize, buyNowColor]);
+
+  const buyNowQty = useMemo(() => {
+    return parseSafeQuantity(buyNowRawQty, buyNowStock);
+  }, [buyNowRawQty, buyNowStock]);
+
+  const isBuyNowOutOfStock = Boolean(isBuyNow && buyNowProduct && buyNowStock === 0);
 
   // Pilihan metode pembayaran yang aktif
   const [selectedCategory, setSelectedCategory] = useState<"va" | "ewallet" | "qris">("va");
@@ -173,6 +71,7 @@ export default function CheckoutClient() {
 
   // State proses checkout & sukses
   const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<OrderWithItems | null>(null);
 
   // 1. Validasi Autentikasi Pengguna
@@ -238,7 +137,7 @@ export default function CheckoutClient() {
   // 5. Susun daftar barang yang akan dicheckout
   const checkoutItems: CheckoutItem[] = useMemo(() => {
     if (isBuyNow) {
-      if (!buyNowProduct) return [];
+      if (!buyNowProduct || buyNowQty <= 0) return [];
       return [
         {
           id: `buynow-${buyNowProduct.id}`,
@@ -292,72 +191,40 @@ export default function CheckoutClient() {
     setTimeout(() => setIsCopiedTotal(false), 2500);
   };
 
-  // 6. EKSEKUSI PEMBAYARAN SIMULASI
+  // 6. EKSEKUSI PEMBAYARAN SIMULASI (TERVERIFIKASI DI SERVER)
   const handleProcessPayment = async () => {
     if (!user || checkoutItems.length === 0 || isProcessingPayment) return;
 
     setIsProcessingPayment(true);
+    setPaymentError(null);
 
     try {
-      // Panggil endpoint Xendit Sandbox di background untuk membuat invoice resmi
-      let xenditId: string | null = null;
-      let xenditUrl: string | null = null;
-
-      try {
-        const xenditRes = await fetch("/api/xendit/create-invoice", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amount: totalAmount,
-            description: `Pembelian Simulasi Jovique - ${selectedMethod.name}`,
-            payerEmail: user.email,
-            customerName: user.user_metadata?.full_name || "Pelanggan Jovique",
-            items: checkoutItems.map((it) => ({
-              name: `${it.name} (${it.size}, ${it.color})`,
-              quantity: it.quantity,
-              price: it.price,
-            })),
-          }),
-        });
-
-        const xenditJson = await xenditRes.json();
-        if (xenditJson.success && xenditJson.invoice) {
-          xenditId = xenditJson.invoice.id;
-          xenditUrl = xenditJson.invoice.invoice_url;
-        }
-      } catch (err) {
-        console.warn("Gagal menghubungi Xendit Sandbox API (lanjut simulasi lokal):", err);
-      }
-
-      // Berikan sedikit jeda realistis seperti sedang verifikasi payment gateway
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Simpan transaksi ke tabel database Supabase 'orders' & 'order_items'
-      const orderItemsInput: CreateOrderItemInput[] = checkoutItems.map((it) => ({
-        productId: it.productId,
-        productName: `${it.name} - ${it.size} / ${it.color}`,
-        productImage: it.image,
-        price: it.price,
-        quantity: it.quantity,
-        size: it.size,
-        color: it.color,
-      }));
-
-      const newOrder = await createOrder({
+      const newOrder = await submitServerOrder({
         userId: user.id,
-        totalAmount,
-        paymentMethod: `${selectedMethod.name} (Simulasi)`,
-        status: "PAID",
-        xenditInvoiceId: xenditId || `INV-SIM-${Date.now()}`,
-        xenditInvoiceUrl: xenditUrl || null,
-        items: orderItemsInput,
+        paymentMethodId: selectedMethod.id,
         fromCart: !isBuyNow,
+        items: isBuyNow
+          ? checkoutItems.map((it) => ({
+              productId: it.productId,
+              size: it.size,
+              color: it.color,
+              quantity: it.quantity,
+            }))
+          : undefined,
       });
+
+      if (!isBuyNow) {
+        await refreshCart();
+      }
 
       setCompletedOrder(newOrder);
     } catch (error) {
       console.error("Gagal memproses pembayaran:", error);
-      alert("Terjadi kendala saat memproses pesanan. Silakan coba kembali.");
+      setPaymentError(
+        error instanceof Error
+          ? error.message
+          : "Terjadi kendala saat memproses pesanan. Silakan coba kembali."
+      );
     } finally {
       setIsProcessingPayment(false);
     }
@@ -407,9 +274,15 @@ export default function CheckoutClient() {
           <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center font-bold text-xl">
             🛍️
           </div>
-          <h2 className="text-xl font-extrabold text-[#0F172A]">Tidak Ada Barang untuk Dicheckout</h2>
+          <h2 className="text-xl font-extrabold text-[#0F172A]">
+            {isBuyNowOutOfStock
+              ? "Stok Varian Tidak Tersedia"
+              : "Tidak Ada Barang untuk Dicheckout"}
+          </h2>
           <p className="text-sm text-[#64748B]">
-            Keranjang belanja Anda masih kosong atau tidak ada produk yang dipilih. Temukan busana favorit Anda sekarang!
+            {isBuyNowOutOfStock
+              ? "Maaf, ukuran atau warna produk yang Anda pilih sedang habis atau tidak tersedia. Silakan pilih varian lain."
+              : "Keranjang belanja Anda masih kosong atau tidak ada produk yang dipilih. Temukan busana favorit Anda sekarang!"}
           </p>
           <Link href="/products">
             <Button variant="primary" size="md">
@@ -480,10 +353,13 @@ export default function CheckoutClient() {
 
             {/* Rincian Transaksi */}
             <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-3.5 text-xs sm:text-sm">
-              <div className="flex justify-between items-center pb-3 border-b border-[#E2E8F0]">
-                <span className="text-[#64748B]">ID Pesanan (Invoice)</span>
-                <span className="font-mono font-bold text-[#0F172A]">
-                  {completedOrder.id}
+              <div className="flex justify-between items-center pb-3 border-b border-[#E2E8F0] gap-4">
+                <span className="text-[#64748B] shrink-0">ID Pesanan (Invoice)</span>
+                <span
+                  title={completedOrder.id}
+                  className="font-mono font-bold text-[#0F172A] truncate text-right"
+                >
+                  {completedOrder.xendit_invoice_id || completedOrder.id}
                 </span>
               </div>
               <div className="flex justify-between items-center pb-3 border-b border-[#E2E8F0]">
@@ -502,10 +378,14 @@ export default function CheckoutClient() {
               <div className="flex justify-between items-center">
                 <span className="text-[#64748B]">Waktu Pembayaran</span>
                 <span className="text-[#0F172A] font-medium">
-                  {new Date(completedOrder.paid_at || "2026-09-22T00:00:00.000Z").toLocaleString("id-ID", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
+                  {completedOrder.paid_at || completedOrder.created_at
+                    ? new Date(
+                        (completedOrder.paid_at || completedOrder.created_at)!
+                      ).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })
+                    : "Baru saja"}
                 </span>
               </div>
             </div>
@@ -556,10 +436,10 @@ export default function CheckoutClient() {
             </div>
 
             {/* Tautan Opsional Xendit Sandbox Invoice */}
-            {completedOrder.xendit_invoice_url && (
+            {sanitizeExternalUrl(completedOrder.xendit_invoice_url) && (
               <div className="text-center pt-2">
                 <a
-                  href={completedOrder.xendit_invoice_url}
+                  href={sanitizeExternalUrl(completedOrder.xendit_invoice_url)!}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs text-[#1474ED] hover:underline font-semibold inline-flex items-center gap-1.5"
@@ -994,6 +874,11 @@ export default function CheckoutClient() {
 
           {/* Tombol Eksekusi Bayar Sekarang */}
           <div className="space-y-3 pt-2">
+            {paymentError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                {paymentError}
+              </div>
+            )}
             <Button
               variant="primary"
               size="lg"

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { getUserOrders } from "@/services/orders";
+import { sanitizeExternalUrl } from "@/utils/security";
 import { Button } from "@/components";
 import type { User } from "@supabase/supabase-js";
 import type { OrderWithItems } from "@/types/database";
@@ -12,6 +13,43 @@ import { useWishlist } from "@/context/WishlistContext";
 import { useCart } from "@/context/CartContext";
 
 type ProfileTab = "overview" | "cart" | "wishlist" | "orders";
+
+function getOrderStatusBadge(rawStatus?: string | null) {
+  const normalized = (rawStatus || "").trim().toUpperCase();
+  switch (normalized) {
+    case "PAID":
+    case "SETTLED":
+      return {
+        label: "✓ Lunas (Simulasi)",
+        badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        dotClass: "bg-emerald-500 animate-pulse",
+      };
+    case "PENDING":
+      return {
+        label: "Menunggu Pembayaran",
+        badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+        dotClass: "bg-amber-500",
+      };
+    case "EXPIRED":
+      return {
+        label: "Kedaluwarsa",
+        badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+        dotClass: "bg-slate-400",
+      };
+    case "CANCELLED":
+      return {
+        label: "Dibatalkan",
+        badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+        dotClass: "bg-rose-500",
+      };
+    default:
+      return {
+        label: normalized || "Diproses",
+        badgeClass: "bg-blue-50 text-[#1474ED] border-blue-200",
+        dotClass: "bg-[#1474ED]",
+      };
+  }
+}
 
 export default function ProfileClient() {
   const router = useRouter();
@@ -46,26 +84,78 @@ export default function ProfileClient() {
 
   const [userOrders, setUserOrders] = useState<OrderWithItems[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const ordersRequestIdRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
+
+  const fetchOrdersForUser = useCallback(async (userId: string) => {
+    const reqId = ++ordersRequestIdRef.current;
+    setLoadingOrders(true);
+    setOrdersError(null);
+    try {
+      const orders = await getUserOrders(userId);
+      if (
+        reqId !== ordersRequestIdRef.current ||
+        activeUserIdRef.current !== userId
+      ) {
+        return;
+      }
+      setUserOrders(orders);
+    } catch (err) {
+      console.error("Gagal memuat pesanan user:", err);
+      if (
+        reqId === ordersRequestIdRef.current &&
+        activeUserIdRef.current === userId
+      ) {
+        setOrdersError(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat riwayat pesanan. Silakan coba lagi."
+        );
+      }
+    } finally {
+      if (reqId === ordersRequestIdRef.current) {
+        setLoadingOrders(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
 
-    // Ambil sesi user dan riwayat pesanan simulasi
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data?.user ?? null);
+    const syncUser = (currentUser: User | null) => {
+      const prevUserId = activeUserIdRef.current;
+      const nextUserId = currentUser?.id ?? null;
+      activeUserIdRef.current = nextUserId;
+      setUser(currentUser);
       setLoading(false);
 
-      if (data?.user) {
-        getUserOrders(data.user.id)
-          .then((orders) => setUserOrders(orders))
-          .catch((err) => console.error("Gagal memuat pesanan user:", err))
-          .finally(() => setLoadingOrders(false));
-      } else {
+      if (!nextUserId) {
+        ordersRequestIdRef.current++;
+        setUserOrders([]);
+        setOrdersError(null);
         setLoadingOrders(false);
+        return;
       }
+
+      if (prevUserId && prevUserId !== nextUserId) {
+        setUserOrders([]);
+      }
+
+      fetchOrdersForUser(nextUserId);
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncUser(session?.user ?? null);
     });
-  }, []);
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [fetchOrdersForUser]);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -622,22 +712,18 @@ export default function ProfileClient() {
                     <span>Ongkos Kirim</span>
                     <span className="text-emerald-600 font-semibold">GRATIS</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Diskon Member</span>
-                    <span className="text-[#1474ED] font-semibold">- Rp 20.000</span>
-                  </div>
 
                   <div className="pt-3 border-t border-[#F1F5F9] flex justify-between text-base font-bold text-[#0F172A]">
                     <span>Total Pembayaran</span>
                     <span className="text-[#1474ED]">
-                      {formatRupiah(Math.max(0, cartSubtotal - 20000))}
+                      {formatRupiah(cartSubtotal)}
                     </span>
                   </div>
                 </div>
 
-                <Link href="/cart" className="block w-full">
+                <Link href="/checkout" className="block w-full">
                   <Button variant="primary" size="md" fullWidth>
-                    Buka Halaman Checkout
+                    Lanjut ke Checkout
                   </Button>
                 </Link>
 
@@ -768,9 +854,19 @@ export default function ProfileClient() {
                 Semua pesanan yang Anda beli disimpan secara resmi di database orders &amp; order_items.
               </p>
             </div>
-            <Link href="/products" className="text-xs font-semibold text-[#1474ED] hover:underline">
-              + Belanja Produk Lain
-            </Link>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => user && fetchOrdersForUser(user.id)}
+                disabled={loadingOrders}
+                className="text-xs font-semibold text-[#64748B] hover:text-[#1474ED] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                ↻ Muat Ulang
+              </button>
+              <Link href="/products" className="text-xs font-semibold text-[#1474ED] hover:underline">
+                + Belanja Produk Lain
+              </Link>
+            </div>
           </div>
 
           {/* Loading Skeleton */}
@@ -782,8 +878,22 @@ export default function ProfileClient() {
             </div>
           )}
 
+          {/* Error State jika gagal memuat dari Supabase */}
+          {!loadingOrders && ordersError && (
+            <div className="rounded-3xl bg-rose-50 border border-rose-200 p-8 text-center space-y-4">
+              <p className="text-sm font-bold text-rose-800">{ordersError}</p>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => user && fetchOrdersForUser(user.id)}
+              >
+                Coba Muat Ulang
+              </Button>
+            </div>
+          )}
+
           {/* Empty State jika belum ada pesanan */}
-          {!loadingOrders && userOrders.length === 0 && (
+          {!loadingOrders && !ordersError && userOrders.length === 0 && (
             <div className="rounded-3xl bg-white border border-[#E2E8F0] p-12 text-center shadow-xs">
               <div className="w-16 h-16 rounded-2xl bg-slate-50 text-slate-400 mx-auto flex items-center justify-center font-bold text-2xl mb-4 border border-[#E2E8F0]">
                 📦
@@ -803,19 +913,22 @@ export default function ProfileClient() {
           )}
 
           {/* List Pesanan Riil */}
-          {!loadingOrders && userOrders.length > 0 && (
+          {!loadingOrders && !ordersError && userOrders.length > 0 && (
             <div className="space-y-5">
               {userOrders.map((order) => {
-                const orderDate = new Date(
-                  order.paid_at || order.created_at || "2026-09-22T00:00:00.000Z"
-                ).toLocaleDateString("id-ID", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
+                const rawOrderDate = order.paid_at || order.created_at;
+                const orderDate = rawOrderDate
+                  ? new Date(rawOrderDate).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "Baru saja";
 
+                const statusBadge = getOrderStatusBadge(order.status);
+                const displayOrderCode = order.xendit_invoice_id || order.id;
                 const items = order.order_items || [];
 
                 return (
@@ -826,8 +939,11 @@ export default function ProfileClient() {
                     {/* Header Order */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] pb-3 text-xs">
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="font-mono font-extrabold text-[#0F172A] bg-slate-100 px-2.5 py-1 rounded-lg">
-                          {order.id}
+                        <span
+                          title={order.id}
+                          className="font-mono font-extrabold text-[#0F172A] bg-slate-100 px-2.5 py-1 rounded-lg max-w-[220px] truncate"
+                        >
+                          {displayOrderCode}
                         </span>
                         <span className="text-slate-300">•</span>
                         <span className="text-[#64748B]">{orderDate}</span>
@@ -838,9 +954,11 @@ export default function ProfileClient() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          ✓ Lunas (Simulasi)
+                        <span
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold border ${statusBadge.badgeClass}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
+                          {statusBadge.label}
                         </span>
                       </div>
                     </div>
@@ -900,9 +1018,9 @@ export default function ProfileClient() {
                       </div>
 
                       <div className="flex items-center gap-3">
-                        {order.xendit_invoice_url && (
+                        {sanitizeExternalUrl(order.xendit_invoice_url) && (
                           <a
-                            href={order.xendit_invoice_url}
+                            href={sanitizeExternalUrl(order.xendit_invoice_url)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-xs text-[#1474ED] hover:underline font-semibold"

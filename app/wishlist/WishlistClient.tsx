@@ -154,7 +154,6 @@ export default function WishlistClient() {
                   <ProductCard
                     key={item.id}
                     product={item.product}
-                    isWishlisted={true}
                   />
                 );
               })}

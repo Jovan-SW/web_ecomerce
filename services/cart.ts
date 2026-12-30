@@ -38,6 +38,10 @@ export async function addToCart(
   color: string,
   quantity: number = 1
 ): Promise<Cart | null> {
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    throw new Error("Jumlah produk harus berupa bilangan bulat positif.");
+  }
+
   try {
     const supabase = getClient();
 
@@ -57,7 +61,7 @@ export async function addToCart(
 
     if (existingItem) {
       // 2a. Update kuantitas akumulasi
-      const newQuantity = (existingItem.quantity || 1) + quantity;
+      const newQuantity = Math.max(0, existingItem.quantity || 0) + quantity;
       const { data, error: updateError } = await supabase
         .from("carts")
         .update({
@@ -65,6 +69,7 @@ export async function addToCart(
           updated_at: new Date().toISOString(),
         })
         .eq("id", existingItem.id)
+        .eq("user_id", userId)
         .select()
         .single();
 
@@ -107,22 +112,33 @@ export async function addToCart(
  */
 export async function updateCartItemQuantity(
   cartId: string,
-  quantity: number
+  quantity: number,
+  userId?: string
 ): Promise<boolean> {
+  if (!Number.isInteger(quantity)) {
+    throw new Error("Jumlah produk harus berupa bilangan bulat.");
+  }
+
   try {
     const supabase = getClient();
 
     if (quantity <= 0) {
-      return await removeFromCart(cartId);
+      return await removeFromCart(cartId, userId);
     }
 
-    const { error } = await supabase
+    let query = supabase
       .from("carts")
       .update({
         quantity,
         updated_at: new Date().toISOString(),
       })
       .eq("id", cartId);
+
+    if (userId) {
+      query = query.eq("user_id", userId);
+    }
+
+    const { error } = await query;
 
     if (error) {
       console.error("Error updating cart item quantity:", error.message);
@@ -139,13 +155,22 @@ export async function updateCartItemQuantity(
 /**
  * Menghapus satu item dari keranjang belanja berdasarkan ID keranjang.
  */
-export async function removeFromCart(cartId: string): Promise<boolean> {
+export async function removeFromCart(
+  cartId: string,
+  userId?: string
+): Promise<boolean> {
   try {
     const supabase = getClient();
-    const { error } = await supabase
+    let query = supabase
       .from("carts")
       .delete()
       .eq("id", cartId);
+
+    if (userId) {
+      query = query.eq("user_id", userId);
+    }
+
+    const { error } = await query;
 
     if (error) {
       console.error("Error removing item from cart:", error.message);

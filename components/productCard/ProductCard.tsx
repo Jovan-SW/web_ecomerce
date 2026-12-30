@@ -30,8 +30,14 @@ export default function ProductCard({
   onWishlistToggle,
   className = "",
 }: ProductCardProps) {
-  const { isWishlisted: checkIsWishlisted, toggleWishlist } = useWishlist();
-  const wishlisted = checkIsWishlisted(product.id) || initialWishlisted;
+  const {
+    isWishlisted: checkIsWishlisted,
+    toggleWishlist,
+    isLoading: isWishlistLoading,
+  } = useWishlist();
+  const wishlisted = isWishlistLoading
+    ? initialWishlisted
+    : checkIsWishlisted(product.id);
   const [isHovered, setIsHovered] = useState(false);
 
   // Ambil varian jika tersedia di relasi

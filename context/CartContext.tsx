@@ -21,6 +21,11 @@ import {
   removeFromCart as removeFromCartDb,
   clearCart as clearCartDb,
 } from "@/services/cart";
+import {
+  isTempCartId,
+  validateCartAddition,
+  validateCartQuantityUpdate,
+} from "@/utils/cart";
 
 interface ToastState {
   id: number;
@@ -58,6 +63,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [toasts, setToasts] = useState<ToastState[]>([]);
   const toastCountRef = useRef(0);
+  // Guard isolasi antar-user agar response in-flight user lama tidak menimpa user baru
+  const loadRequestIdRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
 
   // Helper untuk menampilkan toast notification
   const showToast = useCallback(
@@ -80,47 +88,56 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Fungsi memuat data keranjang dari Supabase
+  // Fungsi memuat data keranjang dari Supabase dengan proteksi isolasi antar-user
   const loadCartData = useCallback(async (userId: string) => {
+    const reqId = ++loadRequestIdRef.current;
     try {
       setIsLoading(true);
       const items = await getUserCart(userId);
+      if (
+        reqId !== loadRequestIdRef.current ||
+        activeUserIdRef.current !== userId
+      ) {
+        return;
+      }
       setCartItems(items);
     } catch (err) {
       console.error("Gagal memuat keranjang dari Supabase:", err);
     } finally {
-      setIsLoading(false);
+      if (reqId === loadRequestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
-  // Monitor status autentikasi Supabase
+  // Monitor status autentikasi Supabase dengan isolasi state ketat antar user
   useEffect(() => {
     const supabase = createClient();
 
-    // 1. Cek sesi saat inisialisasi
-    supabase.auth.getUser().then(({ data }) => {
-      const currentUser = data?.user ?? null;
+    const syncAuthUser = (currentUser: User | null) => {
+      const prevUserId = activeUserIdRef.current;
+      const nextUserId = currentUser?.id ?? null;
+      activeUserIdRef.current = nextUserId;
       setUser(currentUser);
-      if (currentUser) {
-        loadCartData(currentUser.id);
-      } else {
+
+      if (!nextUserId) {
+        loadRequestIdRef.current++;
         setCartItems([]);
         setIsLoading(false);
+        return;
       }
-    });
 
-    // 2. Pasang listener event auth
+      if (prevUserId && prevUserId !== nextUserId) {
+        setCartItems([]);
+      }
+
+      loadCartData(nextUserId);
+    };
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      if (currentUser) {
-        loadCartData(currentUser.id);
-      } else {
-        setCartItems([]);
-        setIsLoading(false);
-      }
+      syncAuthUser(session?.user ?? null);
     });
 
     return () => {
@@ -130,14 +147,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // Hitung total jumlah barang di keranjang
   const cartCount = useMemo(() => {
-    return cartItems.reduce((acc, item) => acc + (item.quantity || 1), 0);
+    return cartItems.reduce((acc, item) => acc + Math.max(0, item.quantity || 0), 0);
   }, [cartItems]);
 
   // Hitung subtotal harga seluruh barang
   const subtotal = useMemo(() => {
     return cartItems.reduce((acc, item) => {
       const price = item.product?.price || 0;
-      return acc + price * (item.quantity || 1);
+      return acc + price * Math.max(0, item.quantity || 0);
     }, 0);
   }, [cartItems]);
 
@@ -163,7 +180,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      // 2. Simpan snapshot sebelum update untuk rollback jika gagal
+      // 2. Validasi Kuantitas & Ketersediaan Stok Varian
+      const normalizedSize = size.trim().toLowerCase();
+      const normalizedColor = color.trim().toLowerCase();
+      const existingItem = cartItems.find(
+        (item) =>
+          item.product_id === product.id &&
+          item.size.trim().toLowerCase() === normalizedSize &&
+          item.color.trim().toLowerCase() === normalizedColor
+      );
+      const validation = validateCartAddition(
+        product,
+        size,
+        color,
+        quantity,
+        existingItem?.quantity || 0
+      );
+      if (!validation.valid) {
+        showToast(validation.reason || "Gagal menambahkan ke keranjang.", "error");
+        return false;
+      }
+
+      // 3. Simpan snapshot sebelum update untuk rollback jika gagal
       const previousItems = [...cartItems];
 
       // 3. Optimistic Update di State Lokal
@@ -200,25 +238,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       });
 
-      // Tampilkan toast berhasil
-      showToast(
-        `"${product.name}" (${size} • ${color}) ditambahkan ke keranjang`,
-        "success",
-        "Buka Keranjang",
-        "/cart"
-      );
-
-      // 4. Sinkronisasi ke Database Supabase
+      // 4. Sinkronisasi ke Database Supabase (tampilkan toast sukses setelah tersimpan)
+      const targetUserId = user.id;
       try {
-        await addToCartDb(user.id, product.id, size, color, quantity);
-        // Refresh data riil dari database di latar belakang
-        const latestItems = await getUserCart(user.id);
+        await addToCartDb(targetUserId, product.id, size, color, quantity);
+        if (activeUserIdRef.current !== targetUserId) {
+          return false;
+        }
+        const latestItems = await getUserCart(targetUserId);
+        if (activeUserIdRef.current !== targetUserId) {
+          return false;
+        }
         setCartItems(latestItems);
+        showToast(
+          `"${product.name}" (${size} • ${color}) ditambahkan ke keranjang`,
+          "success",
+          "Buka Keranjang",
+          "/cart"
+        );
         return true;
       } catch (err) {
         console.error("Gagal menambahkan ke keranjang Supabase:", err);
-        setCartItems(previousItems); // Rollback
-        showToast("Gagal menyimpan ke keranjang. Coba lagi nanti.", "error");
+        if (activeUserIdRef.current === targetUserId) {
+          setCartItems(previousItems); // Rollback
+          showToast("Gagal menyimpan ke keranjang. Coba lagi nanti.", "error");
+        }
         return false;
       }
     },
@@ -229,7 +273,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const updateQuantity = useCallback(
     async (cartId: string, newQuantity: number): Promise<boolean> => {
       if (!user) return false;
+      if (isTempCartId(cartId)) {
+        showToast("Sedang menyinkronkan keranjang, coba sebentar lagi.", "info");
+        return false;
+      }
 
+      const targetItem = cartItems.find((i) => i.id === cartId);
+      if (targetItem) {
+        const check = validateCartQuantityUpdate(
+          targetItem.product,
+          targetItem.size,
+          targetItem.color,
+          newQuantity
+        );
+        if (!check.valid) {
+          showToast(check.reason || "Stok tidak mencukupi.", "error");
+          return false;
+        }
+      }
+
+      const targetUserId = user.id;
       const previousItems = [...cartItems];
 
       // Optimistic update
@@ -244,12 +307,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        await updateCartItemQuantityDb(cartId, newQuantity);
+        await updateCartItemQuantityDb(cartId, newQuantity, targetUserId);
         return true;
       } catch (err) {
         console.error("Gagal mengubah kuantitas keranjang:", err);
-        setCartItems(previousItems); // Rollback
-        showToast("Gagal mengubah kuantitas. Coba lagi.", "error");
+        if (activeUserIdRef.current === targetUserId) {
+          setCartItems(previousItems); // Rollback
+          showToast("Gagal mengubah kuantitas. Coba lagi.", "error");
+        }
         return false;
       }
     },
@@ -260,27 +325,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const removeFromCart = useCallback(
     async (cartId: string): Promise<boolean> => {
       if (!user) return false;
+      if (isTempCartId(cartId)) {
+        showToast("Sedang menyinkronkan keranjang, coba sebentar lagi.", "info");
+        return false;
+      }
 
+      const targetUserId = user.id;
       const previousItems = [...cartItems];
       const targetItem = cartItems.find((i) => i.id === cartId);
 
       // Optimistic remove
       setCartItems((prev) => prev.filter((item) => item.id !== cartId));
 
-      showToast(
-        targetItem
-          ? `"${targetItem.product.name}" dihapus dari keranjang`
-          : "Item dihapus dari keranjang",
-        "info"
-      );
-
       try {
-        await removeFromCartDb(cartId);
+        await removeFromCartDb(cartId, targetUserId);
+        if (activeUserIdRef.current === targetUserId) {
+          showToast(
+            targetItem
+              ? `"${targetItem.product.name}" dihapus dari keranjang`
+              : "Item dihapus dari keranjang",
+            "info"
+          );
+        }
         return true;
       } catch (err) {
         console.error("Gagal menghapus item dari keranjang:", err);
-        setCartItems(previousItems); // Rollback
-        showToast("Gagal menghapus item. Coba lagi.", "error");
+        if (activeUserIdRef.current === targetUserId) {
+          setCartItems(previousItems); // Rollback
+          showToast("Gagal menghapus item. Coba lagi.", "error");
+        }
         return false;
       }
     },
@@ -291,17 +364,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clearCart = useCallback(async (): Promise<boolean> => {
     if (!user) return false;
 
+    const targetUserId = user.id;
     const previousItems = [...cartItems];
     setCartItems([]);
 
     try {
-      await clearCartDb(user.id);
-      showToast("Keranjang belanja telah dikosongkan", "info");
+      await clearCartDb(targetUserId);
+      if (activeUserIdRef.current === targetUserId) {
+        showToast("Keranjang belanja telah dikosongkan", "info");
+      }
       return true;
     } catch (err) {
       console.error("Gagal mengosongkan keranjang:", err);
-      setCartItems(previousItems);
-      showToast("Gagal mengosongkan keranjang.", "error");
+      if (activeUserIdRef.current === targetUserId) {
+        setCartItems(previousItems);
+        showToast("Gagal mengosongkan keranjang.", "error");
+      }
       return false;
     }
   }, [user, cartItems, showToast]);

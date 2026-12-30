@@ -5,6 +5,7 @@ const getClient = () => createClient();
 
 /**
  * Mengambil seluruh item wishlist pengguna lengkap dengan data produk, kategori, dan varian.
+ * Menyaring item yatim (produk yang sudah dihapus dari katalog) agar hitungan wishlist akurat.
  */
 export async function getUserWishlist(userId: string): Promise<WishlistWithProduct[]> {
   try {
@@ -20,7 +21,8 @@ export async function getUserWishlist(userId: string): Promise<WishlistWithProdu
       throw new Error(`Gagal mengambil wishlist: ${error.message}`);
     }
 
-    return (data as unknown as WishlistWithProduct[]) || [];
+    const items = (data as unknown as WishlistWithProduct[]) || [];
+    return items.filter((item) => Boolean(item.product));
   } catch (err) {
     console.error("Unexpected error in getUserWishlist:", err);
     throw err;
@@ -52,7 +54,8 @@ export async function getUserWishlistIds(userId: string): Promise<string[]> {
 }
 
 /**
- * Menambahkan produk ke wishlist pengguna di database Supabase.
+ * Menambahkan produk ke wishlist pengguna di database Supabase secara idempoten
+ * (aman terhadap klik ganda atau penambahan dari beberapa tab bersamaan).
  */
 export async function addToWishlist(
   userId: string,
@@ -62,14 +65,27 @@ export async function addToWishlist(
     const supabase = getClient();
     const { data, error } = await supabase
       .from("wishlists")
-      .insert({
-        user_id: userId,
-        product_id: productId,
-      })
+      .upsert(
+        {
+          user_id: userId,
+          product_id: productId,
+        },
+        { onConflict: "user_id,product_id", ignoreDuplicates: true }
+      )
       .select()
       .maybeSingle();
 
     if (error) {
+      // Fallback jika unique constraint belum dibuat di database: tangani duplicate key secara aman
+      if (error.code === "23505") {
+        const { data: existing } = await supabase
+          .from("wishlists")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("product_id", productId)
+          .maybeSingle();
+        return (existing as Wishlist | null) ?? null;
+      }
       console.error("Error adding to wishlist:", error.message);
       throw new Error(`Gagal menambahkan ke wishlist: ${error.message}`);
     }

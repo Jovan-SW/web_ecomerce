@@ -1,8 +1,7 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import ProductsClient from "./ProductsClient";
-import { getProducts, getAllCategories } from "@/services";
-import type { ProductSortOption } from "@/services";
+import { getProducts, getAllCategories, parseProductSortOption } from "@/services";
 
 export const revalidate = 60; // ISR revalidate setiap 60 detik
 
@@ -40,10 +39,9 @@ export default async function ProductsPage(props: PageProps) {
   const query = typeof searchParams.q === "string" ? searchParams.q : "";
   const category =
     typeof searchParams.category === "string" ? searchParams.category : "all";
-  const sort =
-    typeof searchParams.sort === "string"
-      ? (searchParams.sort as ProductSortOption)
-      : "newest";
+  const sort = parseProductSortOption(
+    typeof searchParams.sort === "string" ? searchParams.sort : null
+  );
 
   // Ambil seluruh produk (limit 100 untuk menjangkau seluruh 31+ koleksi) & seluruh kategori
   const [productsResponse, categories] = await Promise.all([

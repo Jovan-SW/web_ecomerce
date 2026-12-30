@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+import { resolveAuthRedirect } from "@/utils/security";
 import { Button } from "@/components";
 
 export interface AuthCardProps {
@@ -13,7 +14,7 @@ export interface AuthCardProps {
 export default function AuthCard({ initialMode = "login" }: AuthCardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/";
+  const nextUrl = resolveAuthRedirect(searchParams, "/");
   const urlError = searchParams.get("error");
 
   const [mode, setMode] = useState<"login" | "register">(initialMode);

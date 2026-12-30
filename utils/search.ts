@@ -381,7 +381,7 @@ export const SYNONYM_MAP: Record<string, SynonymDefinition> = {
     categories: ["accessories-headwear"],
     terms: ["cap", "beanie", "sling", "tote", "wallet"],
   },
-  "tas & aksesoris": {
+  "tas aksesoris": {
     categories: ["accessories-headwear"],
     terms: ["bag", "tote", "sling", "wallet", "cap", "beanie"],
     description: "Tas, Topi & Aksesoris",
@@ -442,7 +442,8 @@ export function searchProducts<T extends ProductWithDetails>(
   if (!query || !query.trim()) return products;
 
   const rawQuery = normalizeQuery(query);
-  if (!rawQuery) return products;
+  // Jika pengguna mengetik simbol/tanda baca saja (mis. "%%%", "???"), jangan tampilkan seluruh katalog
+  if (!rawQuery) return [];
 
   const tokens = rawQuery.split(" ").filter((t) => t.length > 0);
   const directSynonym = SYNONYM_MAP[rawQuery];
@@ -564,7 +565,8 @@ export function getSearchSuggestions(
     return DEFAULT_TRENDING_KEYWORDS.slice(0, limit).map((kw) => ({
       text: kw,
       type: "keyword",
-      subtitle: SYNONYM_MAP[kw.toLowerCase()]?.description || "Koleksi Tren Jovique",
+      subtitle:
+        SYNONYM_MAP[normalizeQuery(kw)]?.description || "Koleksi Tren Jovique",
     }));
   }
 
@@ -600,6 +602,17 @@ export function getSearchSuggestions(
 }
 
 /**
+ * Membersihkan istilah pencarian agar aman dari wildcard ILIKE (`%`, `_`)
+ * maupun karakter kontrol filter PostgREST (`,`, `(`, `)`, `.`, `*`, `\`).
+ */
+export function sanitizePostgrestSearchTerm(term: string): string {
+  return term
+    .replace(/[%_,().*\\:"]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * Menghasilkan daftar istilah untuk klausa `or` SQL pada Supabase jika dipanggil dari server
  */
 export function getSearchSqlTerms(query: string): string[] {
@@ -607,21 +620,26 @@ export function getSearchSqlTerms(query: string): string[] {
   if (!clean) return [];
 
   const terms = new Set<string>();
-  terms.add(clean);
+  const addSafe = (raw: string) => {
+    const safe = sanitizePostgrestSearchTerm(raw);
+    if (safe) terms.add(safe);
+  };
+
+  addSafe(clean);
 
   const tokens = clean.split(" ").filter(Boolean);
-  tokens.forEach((t) => terms.add(t));
+  tokens.forEach((t) => addSafe(t));
 
   // Tambahkan sinonim
   const syn = SYNONYM_MAP[clean];
   if (syn?.terms) {
-    syn.terms.forEach((t) => terms.add(t));
+    syn.terms.forEach((t) => addSafe(t));
   }
 
   tokens.forEach((t) => {
     const tSyn = SYNONYM_MAP[t];
     if (tSyn?.terms) {
-      tSyn.terms.forEach((term) => terms.add(term));
+      tSyn.terms.forEach((term) => addSafe(term));
     }
   });
 
