@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Navbar, Footer } from "@/components";
@@ -14,6 +14,14 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://jovique.com";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0B2545",
+  colorScheme: "light",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -158,11 +166,19 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteJsonLd) }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A] font-sans">
+      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0B1324] font-sans overflow-x-clip">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#0B2545] focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+        >
+          Lewati ke konten utama
+        </a>
         <WishlistProvider>
           <CartProvider>
             <Navbar />
-            <div className="flex-1">{children}</div>
+            <div id="main-content" className="flex-1 flex flex-col">
+              {children}
+            </div>
             <Footer />
           </CartProvider>
         </WishlistProvider>

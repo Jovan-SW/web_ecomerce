@@ -410,38 +410,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       {/* ========================================================
           FLOATING TOAST NOTIFICATION CONTAINER UNTUK CART
          ======================================================== */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0">
+      <div
+        aria-live="polite"
+        className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:bottom-6 sm:right-6 z-50 flex flex-col gap-2.5 pointer-events-none sm:max-w-sm sm:w-full"
+      >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`
-              pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-xl border text-sm backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-bottom-3
-              ${
-                toast.type === "success"
-                  ? "bg-[#0F172A]/95 text-white border-white/10"
-                  : toast.type === "error"
-                  ? "bg-red-950/95 text-white border-red-800/40"
-                  : "bg-[#1E293B]/95 text-white border-slate-700/40"
-              }
-            `}
+            role="status"
+            className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl shadow-[0_16px_36px_-8px_rgba(7,19,36,0.35)] border text-sm backdrop-blur-md animate-toast-in ${
+              toast.type === "success"
+                ? "bg-[#0B1324]/95 text-white border-white/12"
+                : toast.type === "error"
+                ? "bg-[#4C0519]/95 text-white border-rose-500/30"
+                : "bg-[#0B2545]/95 text-white border-white/12"
+            }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               {toast.type === "success" && (
-                <span className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-xs shrink-0 text-white font-bold">
-                  ✓
+                <span className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
                 </span>
               )}
               {toast.type === "info" && (
-                <span className="w-5 h-5 rounded-full bg-[#1474ed] flex items-center justify-center text-xs shrink-0 text-white font-bold">
-                  🛒
+                <span className="w-6 h-6 rounded-lg bg-[#1474ED]/25 text-[#93C5FD] flex items-center justify-center shrink-0">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" />
+                  </svg>
                 </span>
               )}
               {toast.type === "error" && (
-                <span className="w-5 h-5 rounded-full bg-rose-600 flex items-center justify-center text-xs shrink-0 text-white font-bold">
-                  ✕
+                <span className="w-6 h-6 rounded-lg bg-rose-500/25 text-rose-300 flex items-center justify-center shrink-0">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
                 </span>
               )}
-              <span className="text-xs sm:text-sm font-medium leading-tight">
+              <span className="text-xs sm:text-[13px] font-medium leading-snug">
                 {toast.message}
               </span>
             </div>

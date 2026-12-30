@@ -12,10 +12,15 @@ export default function CartPage() {
   return (
     <Suspense
       fallback={
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <div className="animate-pulse space-y-6">
-            <div className="h-8 bg-slate-200 rounded-lg w-48" />
-            <div className="h-64 bg-slate-200 rounded-3xl" />
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 animate-shimmer">
+          <div className="h-8 bg-[#E2E8F0] rounded-lg w-48 mb-3" />
+          <div className="h-4 bg-[#F1F5F9] rounded-lg w-72 mb-8" />
+          <div className="grid lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-8 space-y-4">
+              <div className="h-32 bg-white border border-[#E2E8F0] rounded-2xl" />
+              <div className="h-32 bg-white border border-[#E2E8F0] rounded-2xl" />
+            </div>
+            <div className="lg:col-span-4 h-72 bg-white border border-[#E2E8F0] rounded-2xl" />
           </div>
         </div>
       }

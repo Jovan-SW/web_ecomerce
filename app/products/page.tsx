@@ -1,9 +1,10 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import ProductsClient from "./ProductsClient";
+import { ProductGridSkeleton } from "@/components";
 import { getProducts, getAllCategories, parseProductSortOption } from "@/services";
 
-export const revalidate = 60; // ISR revalidate setiap 60 detik
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Koleksi Busana & Produk Lengkap | Jovique Official Store",
@@ -43,7 +44,6 @@ export default async function ProductsPage(props: PageProps) {
     typeof searchParams.sort === "string" ? searchParams.sort : null
   );
 
-  // Ambil seluruh produk (limit 100 untuk menjangkau seluruh 31+ koleksi) & seluruh kategori
   const [productsResponse, categories] = await Promise.all([
     getProducts({ limit: 100 }).catch(() => ({
       data: [],
@@ -61,10 +61,9 @@ export default async function ProductsPage(props: PageProps) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-warm-canvas flex items-center justify-center py-20">
-          <div className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-white border border-[#e8e3ea] shadow-xs text-sm text-[#5b4257]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#1474ed] animate-ping" />
-            <span>Memuat koleksi Jovique...</span>
+        <div className="min-h-screen bg-[#F8FAFC] py-10 px-4 sm:px-6 lg:px-10">
+          <div className="max-w-[1600px] mx-auto">
+            <ProductGridSkeleton count={8} showHeader={true} />
           </div>
         </div>
       }

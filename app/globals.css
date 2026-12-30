@@ -1,97 +1,108 @@
 @import "tailwindcss";
 
 @theme {
-  /* Raw Palette - Modern Tech Blue & Pure White */
+  /* Core Brand Palette — Jovique Architectural Blue & Porcelain */
   --color-white: #ffffff;
-  --color-black: #0f172a;
-  --color-plum: #1474ed;
-  --color-mauve: #475569;
+  --color-black: #0b1324;
   --color-navy: #0b2545;
   --color-blue: #1474ed;
 
-  /* Semantic Theme Tokens for Modern Blue & White E-Commerce */
+  /* Semantic Surface & Ink Tokens */
   --color-background: #f8fafc;
-  --color-foreground: #0f172a;
+  --color-foreground: #0b1324;
 
-  /* Primary: Vibrant Electric Blue (#1474ed) */
+  /* Brand Primary: Deep Architectural Navy (#0b2545) & Electric Cobalt (#1474ed) */
   --color-primary: #1474ed;
-  --color-primary-hover: #1d4ed8;
+  --color-primary-hover: #0f5ec4;
   --color-primary-light: #eff6ff;
 
-  /* Secondary: Deep Navy / Royal Blue (#0b2545) */
   --color-secondary: #0b2545;
-  --color-secondary-hover: #134074;
+  --color-secondary-hover: #13345f;
   --color-secondary-light: #e0f2fe;
 
-  /* Accent: Bright Cyan / Sky Blue (#0284c7) */
   --color-accent: #0284c7;
   --color-accent-hover: #0369a1;
   --color-accent-light: #f0f9ff;
 
-  /* Muted / Neutral Text: Slate Gray (#475569) */
+  /* Neutral Ink Hierarchy (AA/AAA verified on light surfaces) */
   --color-muted: #475569;
   --color-muted-hover: #334155;
   --color-muted-light: #f1f5f9;
 
-  /* Borders & Surfaces */
+  /* Hairline Borders & Surfaces */
   --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-border-subtle: #f1f5f9;
   --color-surface: #ffffff;
   --color-surface-subtle: #f8fafc;
 
-  /* Typography - Plus Jakarta Sans for All Elements */
+  /* Typography — Crisp Geometric Sans & True Tabular Mono */
   --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif;
-  --font-mono: var(--font-plus-jakarta-sans), monospace;
+  --font-serif: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* Modern Blue Tech Shadows */
-  --shadow-fashion-sm: 0 2px 8px -2px rgba(20, 116, 237, 0.08), 0 1px 4px -1px rgba(15, 23, 42, 0.04);
-  --shadow-fashion-md: 0 8px 24px -4px rgba(20, 116, 237, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
-  --shadow-fashion-lg: 0 16px 36px -6px rgba(20, 116, 237, 0.16), 0 8px 20px -4px rgba(11, 37, 69, 0.1);
-  --shadow-fashion-hover: 0 20px 40px -8px rgba(20, 116, 237, 0.22), 0 8px 20px -4px rgba(20, 116, 237, 0.18);
+  /* Directional Architectural Shadows (offset + soft blur, never muddy halos) */
+  --shadow-card-sm: 0 1px 2px rgba(11, 19, 36, 0.04), 0 1px 3px rgba(11, 37, 69, 0.03);
+  --shadow-card-md: 0 8px 24px -8px rgba(11, 37, 69, 0.1), 0 2px 6px -2px rgba(11, 19, 36, 0.04);
+  --shadow-card-hover: 0 16px 34px -10px rgba(11, 37, 69, 0.14), 0 4px 12px -4px rgba(20, 116, 237, 0.08);
+  --shadow-elevated: 0 20px 44px -12px rgba(11, 37, 69, 0.16), 0 4px 14px -4px rgba(11, 19, 36, 0.06);
 }
 
-/* Custom CSS Variables & Base Setup */
 :root {
   --bg-primary-val: #1474ed;
   --bg-secondary-val: #0b2545;
-  --bg-navy-val: #0a192f;
-  --bg-mauve-val: #475569;
+  --bg-navy-val: #071324;
   --bg-white-val: #ffffff;
-  --text-black-val: #0f172a;
+  --text-ink-val: #0b1324;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Base Document Styling */
+/* Base Document Styling & Browser Surface Craft */
 html {
   scroll-behavior: smooth;
   color-scheme: light;
   font-family: var(--font-sans);
+  -webkit-tap-highlight-color: rgba(20, 116, 237, 0.12);
 }
 
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
+  caret-color: #1474ed;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
-/* Headings inherit Plus Jakarta Sans with crisp styling */
-h1, h2, h3, h4, h5, h6 {
+/* Balanced Editorial Headings */
+h1, h2, h3 {
+  font-family: var(--font-sans);
+  text-wrap: balance;
+}
+
+h4, h5, h6 {
   font-family: var(--font-sans);
 }
 
-/* Modern Selection Highlight */
+/* Branded Text Selection */
 ::selection {
-  background-color: #1474ed;
+  background-color: #0b2545;
   color: #ffffff;
 }
 
-/* Elegant Scrollbar */
+/* Refined Focus-Visible Ring */
+:focus-visible {
+  outline: 2px solid #1474ed;
+  outline-offset: 2px;
+}
+
+/* Refined Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -104,61 +115,167 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #1474ed;
+  background: #0b2545;
 }
 
-/* Modern Blue & White E-Commerce Gradients */
-.gradient-plum-navy {
-  background: linear-gradient(135deg, #1474ed 0%, #0b2545 100%);
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-.gradient-plum-mauve {
-  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
-.gradient-blue-navy {
-  background: linear-gradient(135deg, #1474ed 0%, #0a192f 100%);
-}
-
-.gradient-luxury-subtle {
-  background: linear-gradient(180deg, #ffffff 0%, #f0f7ff 100%);
-}
-
-/* Crisp, eye-friendly modern blue-white canvas */
+/* Architectural Canvas Surface */
 .bg-warm-canvas {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 30%, #f0f7ff 70%, #f8fafc 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 28%, #f4f7fb 100%);
 }
 
-/* Subtle Ambient Atmosphere Glow in Blue & White */
+/* Whisper Ambient Atmosphere — ultra-restrained editorial light */
 .ambient-glow-mesh {
   background-image:
-    radial-gradient(ellipse 70% 50% at 85% 15%, rgba(20, 116, 237, 0.055) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 50% at 15% 45%, rgba(29, 78, 216, 0.045) 0%, transparent 60%),
-    radial-gradient(ellipse 75% 55% at 50% 80%, rgba(11, 37, 69, 0.04) 0%, transparent 70%);
+    radial-gradient(ellipse 65% 40% at 90% 10%, rgba(20, 116, 237, 0.035) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 45% at 10% 55%, rgba(11, 37, 69, 0.025) 0%, transparent 65%);
 }
 
-/* Glassmorphic Clean White Surface */
+/* Clean Frosted Surface */
 .glass-surface {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(20, 116, 237, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
 }
 
 .glass-surface-dark {
-  background: rgba(11, 37, 69, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(11, 37, 69, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 /* ==============================================================================
-   NATIVE SCROLL-DRIVEN REVEAL ANIMATIONS (Modern Web Best Practice)
+   PURPOSEFUL UI TRANSITION KEYFRAMES (GPU-accelerated, expo ease-out)
+   ============================================================================== */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes drawerInLeft {
+  from {
+    opacity: 0.4;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheetDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes heroTextEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 220ms var(--ease-expo-out) both;
+}
+
+.animate-fade-up {
+  animation: fadeUp 320ms var(--ease-expo-out) both;
+}
+
+.animate-scale-in {
+  animation: scaleIn 200ms var(--ease-expo-out) both;
+}
+
+.animate-drawer-in {
+  animation: drawerInLeft 300ms var(--ease-expo-out) both;
+}
+
+.animate-sheet-down {
+  animation: sheetDown 220ms var(--ease-expo-out) both;
+}
+
+.animate-toast-in {
+  animation: toastIn 260ms var(--ease-expo-out) both;
+}
+
+.animate-hero-enter {
+  animation: heroTextEnter 560ms var(--ease-expo-out) both;
+}
+
+/* ==============================================================================
+   SUBTLE SCROLL-DRIVEN REVEAL (Restrained 16px motion, zero flicker)
    ============================================================================== */
 @keyframes scrollFadeUp {
   from {
-    opacity: 0;
-    transform: translateY(32px);
+    opacity: 0.01;
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -168,8 +285,8 @@ h1, h2, h3, h4, h5, h6 {
 
 @keyframes scrollFadeScale {
   from {
-    opacity: 0;
-    transform: scale(0.96) translateY(20px);
+    opacity: 0.01;
+    transform: scale(0.98) translateY(10px);
   }
   to {
     opacity: 1;
@@ -179,8 +296,8 @@ h1, h2, h3, h4, h5, h6 {
 
 @keyframes scrollSlideLeft {
   from {
-    opacity: 0;
-    transform: translateX(-32px);
+    opacity: 0.01;
+    transform: translateX(-16px);
   }
   to {
     opacity: 1;
@@ -190,8 +307,8 @@ h1, h2, h3, h4, h5, h6 {
 
 @keyframes scrollSlideRight {
   from {
-    opacity: 0;
-    transform: translateX(32px);
+    opacity: 0.01;
+    transform: translateX(16px);
   }
   to {
     opacity: 1;
@@ -202,36 +319,35 @@ h1, h2, h3, h4, h5, h6 {
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     .reveal-scroll-up {
-      animation: scrollFadeUp ease-out both;
+      animation: scrollFadeUp cubic-bezier(0.16, 1, 0.3, 1) both;
       animation-timeline: view();
-      animation-range: entry 5% cover 25%;
+      animation-range: entry 4% cover 20%;
     }
 
     .reveal-scroll-scale {
-      animation: scrollFadeScale ease-out both;
+      animation: scrollFadeScale cubic-bezier(0.16, 1, 0.3, 1) both;
       animation-timeline: view();
-      animation-range: entry 5% cover 25%;
+      animation-range: entry 4% cover 20%;
     }
 
     .reveal-scroll-left {
-      animation: scrollSlideLeft ease-out both;
+      animation: scrollSlideLeft cubic-bezier(0.16, 1, 0.3, 1) both;
       animation-timeline: view();
-      animation-range: entry 5% cover 25%;
+      animation-range: entry 4% cover 20%;
     }
 
     .reveal-scroll-right {
-      animation: scrollSlideRight ease-out both;
+      animation: scrollSlideRight cubic-bezier(0.16, 1, 0.3, 1) both;
       animation-timeline: view();
-      animation-range: entry 5% cover 25%;
+      animation-range: entry 4% cover 20%;
     }
   }
 }
 
-
 /* ==============================================================================
-   LUXURY SKELETON SHIMMER ANIMATION
+   COHESIVE SLATE SKELETON SHIMMER
    ============================================================================== */
-@keyframes luxuryShimmer {
+@keyframes slateShimmer {
   0% {
     transform: translateX(-100%);
   }
@@ -248,28 +364,53 @@ h1, h2, h3, h4, h5, h6 {
 .animate-shimmer::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   transform: translateX(-100%);
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.45) 35%,
-    rgba(255, 255, 255, 0.75) 50%,
-    rgba(255, 255, 255, 0.45) 65%,
+    rgba(255, 255, 255, 0.55) 45%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0.55) 55%,
     rgba(255, 255, 255, 0) 100%
   );
-  animation: luxuryShimmer 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: slateShimmer 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   pointer-events: none;
 }
 
 .skeleton-bone {
-  background-color: #ECE7E1;
+  background-color: #e2e8f0;
 }
 
-.skeleton-bone-dark {
-  background-color: #E2DBD2;
+.skeleton-bone-subtle {
+  background-color: #f1f5f9;
 }
 
+/* ==============================================================================
+   REDUCED MOTION SUPPORT — preserve clarity, eliminate jarring displacement
+   ============================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-fade-up,
+  .animate-scale-in,
+  .animate-drawer-in,
+  .animate-sheet-down,
+  .animate-toast-in,
+  .animate-hero-enter,
+  .reveal-scroll-up,
+  .reveal-scroll-scale,
+  .reveal-scroll-left,
+  .reveal-scroll-right {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .animate-shimmer::after {
+    animation: none !important;
+    display: none;
+  }
+}

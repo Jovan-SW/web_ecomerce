@@ -6,7 +6,7 @@ import ScrollReveal from "../common/ScrollReveal";
 interface FaqItem {
   id: string;
   question: string;
-  answer: string | React.ReactNode;
+  answer: string;
   category: "tentang" | "produk" | "layanan";
 }
 
@@ -29,7 +29,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-3",
     question: "Metode pembayaran apa saja yang didukung di Jovique?",
     answer:
-      "Jovique menyediakan pilihan pembayaran lengkap dan fleksibel untuk kenyamanan Anda: Transfer Bank / Virtual Account (BCA, Mandiri, BRI, BNI, Permata), E-Wallet (GoPay, OVO, ShopeePay, DANA), Kartu Kredit/Debit Visa/Mastercard, serta berbagai pilihan pembayaran digital resmi lainnya.",
+      "Jovique menyediakan pilihan pembayaran lengkap dan fleksibel untuk kenyamanan Anda: Transfer Bank / Virtual Account (BCA, Mandiri, BRI, BNI, Permata), E-Wallet (GoPay, OVO, ShopeePay, DANA, LinkAja), serta QRIS Nasional.",
     category: "layanan",
   },
   {
@@ -55,6 +55,57 @@ const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
+const VALUE_PILLARS = [
+  {
+    title: "Desain Orisinal & Material Premium",
+    description:
+      "Setiap busana Jovique dirancang khusus dengan material pilihan berkualitas tinggi, memadukan kenyamanan sepanjang hari dengan siluet kontemporer yang rapi.",
+    metaLeft: "Atelier Resmi Jovique",
+    metaRight: "100% Orisinal",
+    icon: (
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"
+        />
+      </svg>
+    ),
+  },
+  {
+    title: "Craftsmanship & Transaksi Aman",
+    description:
+      "Setiap jahitan melalui kendali mutu (quality control) berlapis. Sistem pembayaran terenkripsi penuh menjaga keamanan dan ketenangan belanja Anda.",
+    metaLeft: "Jaminan Kepuasan",
+    metaRight: "Retur 7 Hari",
+    icon: (
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"
+        />
+      </svg>
+    ),
+  },
+  {
+    title: "Bebas Ongkir & Pengemasan Eksklusif",
+    description:
+      "Pesanan dikemas dalam boks pelindung eksklusif untuk menjaga kondisi busana, didukung pengiriman cepat dengan subsidi bebas ongkir ke seluruh Indonesia.",
+    metaLeft: "Pengiriman Nasional",
+    metaRight: "Luxury Packaging",
+    icon: (
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+        />
+      </svg>
+    ),
+  },
+];
+
 export default function HomeFaq({ className = "" }: { className?: string }) {
   const [openId, setOpenId] = useState<string | null>("faq-1");
 
@@ -65,189 +116,134 @@ export default function HomeFaq({ className = "" }: { className?: string }) {
   return (
     <section
       id="faq"
-      className={`py-16 sm:py-24 border-t border-[#e8e3ea] relative overflow-hidden ${className}`}
+      className={`py-16 sm:py-24 border-t border-[#E2E8F0] bg-white relative ${className}`}
       aria-labelledby="home-about-faq-title"
     >
-      {/* Subtle Background Glow Mesh */}
-      <div className="absolute inset-0 pointer-events-none opacity-60">
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#1474ed]/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-10 left-10 w-96 h-96 bg-[#1D4ED8]/5 rounded-full blur-3xl" />
-      </div>
-
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10">
         {/* ========================================================
-            1. JOVIQUE VALUE PROPOSITION (3 PILAR KEUNGGULAN)
+            1. JOVIQUE VALUE PROPOSITION (Clean Architectural Band)
            ======================================================== */}
         <ScrollReveal direction="up">
-          <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-18">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] tracking-wider text-[#1D4ED8] font-semibold mb-3">
-              <span className="w-2 h-2 rounded-full bg-[#1474ed]" />
-              Kenapa Memilih Jovique?
-            </span>
+          <div className="max-w-2xl mb-12 sm:mb-14">
             <h2
               id="home-about-faq-title"
-              className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#0F172A] tracking-tight leading-tight"
+              className="text-2xl sm:text-4xl lg:text-[42px] font-bold text-[#0B1324] tracking-[-0.025em] leading-[1.15]"
             >
-              Dedikasi Kami untuk Keanggunan & Kualitas Terbaik
+              Dedikasi pada Keanggunan &amp; Kualitas Terbaik
             </h2>
-            <p className="mt-3.5 text-sm sm:text-base text-[#475569] font-normal leading-relaxed">
-              Jovique menghadirkan koleksi busana eksklusif dengan sentuhan material premium dan jahitan presisi, menjamin tampilan memukau di setiap momen istimewa Anda.
+            <p className="mt-3 text-sm sm:text-[15px] text-[#475569] leading-relaxed">
+              Jovique menghadirkan koleksi busana dengan sentuhan material pilihan dan jahitan presisi, dirancang untuk kenyamanan dan karakter kuat di setiap momen.
             </p>
           </div>
         </ScrollReveal>
 
-        {/* 3 Kartu Keunggulan Jovique */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 mb-20 sm:mb-24">
-          {/* Card 1: Desain Orisinal & Material Premium */}
-          <ScrollReveal direction="up" delay={0} className="h-full">
-            <div className="h-full bg-white p-7 sm:p-8 rounded-2xl border border-[#E2E8F0] shadow-sm hover:shadow-md hover:border-[#1474ed]/40 transition-all duration-300 flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-lg mb-5 border border-[#BFDBFE] group-hover:bg-[#1474ed] group-hover:text-white transition-colors duration-300">
-                  01
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 mb-20 sm:mb-24">
+          {VALUE_PILLARS.map((pillar, idx) => (
+            <ScrollReveal key={pillar.title} direction="up" delay={idx * 70} className="h-full">
+              <div className="h-full bg-[#F8FAFC] hover:bg-white p-6 sm:p-8 rounded-2xl border border-[#E2E8F0] hover:border-[#CBD5E1] hover:shadow-[0_14px_30px_-10px_rgba(11,37,69,0.1)] transition-[background-color,border-color,box-shadow] duration-250 flex flex-col justify-between group">
+                <div>
+                  <div className="w-11 h-11 rounded-xl bg-white border border-[#E2E8F0] text-[#0B2545] group-hover:bg-[#0B2545] group-hover:border-[#0B2545] group-hover:text-white flex items-center justify-center mb-6 transition-colors duration-200">
+                    {pillar.icon}
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-bold text-[#0B1324] tracking-[-0.015em] mb-2.5">
+                    {pillar.title}
+                  </h3>
+                  <p className="text-sm text-[#475569] leading-relaxed">
+                    {pillar.description}
+                  </p>
                 </div>
-                <span className="text-[11px] uppercase tracking-wider text-[#1474ed] font-semibold block mb-1">
-                  Koleksi Eksklusif
-                </span>
-                <h3 className="text-xl font-bold text-[#0F172A] tracking-tight mb-2.5">
-                  Desain Orisinal & Material Premium
-                </h3>
-                <p className="text-sm text-[#475569] leading-relaxed font-normal">
-                  Setiap busana Jovique dirancang khusus dengan material berkualitas tinggi, memadukan kenyamanan sepanjang hari dengan estetika kontemporer yang elegan.
-                </p>
-              </div>
-              <div className="pt-5 mt-6 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-semibold text-[#0B2545]">
-                <span>Atelier Resmi Jovique</span>
-                <span className="text-[#1474ed] font-normal">✓ 100% Orisinal Jovique</span>
-              </div>
-            </div>
-          </ScrollReveal>
 
-          {/* Card 2: Craftsmanship & Transaksi Aman */}
-          <ScrollReveal direction="up" delay={120} className="h-full">
-            <div className="h-full bg-white p-7 sm:p-8 rounded-2xl border border-[#E2E8F0] shadow-sm hover:shadow-md hover:border-[#1474ed]/40 transition-all duration-300 flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-lg mb-5 border border-[#BFDBFE] group-hover:bg-[#1474ed] group-hover:text-white transition-colors duration-300">
-                  02
+                <div className="pt-5 mt-6 border-t border-[#E2E8F0]/80 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#0B2545]">{pillar.metaLeft}</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1474ED]">
+                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    {pillar.metaRight}
+                  </span>
                 </div>
-                <span className="text-[11px] uppercase tracking-wider text-[#1474ed] font-semibold block mb-1">
-                  Standar Kualitas
-                </span>
-                <h3 className="text-xl font-bold text-[#0F172A] tracking-tight mb-2.5">
-                  Craftsmanship & Transaksi Aman
-                </h3>
-                <p className="text-sm text-[#475569] leading-relaxed font-normal">
-                  Setiap jahitan melalui kendali mutu (quality control) teliti. Sistem pembayaran kami terenkripsi penuh menjamin kenyamanan belanja Anda dari awal hingga akhir.
-                </p>
               </div>
-              <div className="pt-5 mt-6 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-semibold text-[#0B2545]">
-                <span>Jaminan Kepuasan</span>
-                <span className="text-[#1474ed] font-normal">✓ Garansi Retur 7 Hari</span>
-              </div>
-            </div>
-          </ScrollReveal>
-
-          {/* Card 3: Bebas Ongkir & Pengemasan Eksklusif */}
-          <ScrollReveal direction="up" delay={240} className="h-full">
-            <div className="h-full bg-white p-7 sm:p-8 rounded-2xl border border-[#E2E8F0] shadow-sm hover:shadow-md hover:border-[#1474ed]/40 transition-all duration-300 flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-lg mb-5 border border-[#BFDBFE] group-hover:bg-[#1474ed] group-hover:text-white transition-colors duration-300">
-                  03
-                </div>
-                <span className="text-[11px] uppercase tracking-wider text-[#1474ed] font-semibold block mb-1">
-                  Pengemasan Mewah
-                </span>
-                <h3 className="text-xl font-bold text-[#0F172A] tracking-tight mb-2.5">
-                  Bebas Ongkir & Pengemasan Eksklusif
-                </h3>
-                <p className="text-sm text-[#475569] leading-relaxed font-normal">
-                  Pesanan dikemas secara mewah dan aman untuk menjaga keutuhan produk, didukung layanan pengiriman cepat dan subsidi bebas ongkir ke seluruh nusantara.
-                </p>
-              </div>
-              <div className="pt-5 mt-6 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-semibold text-[#0B2545]">
-                <span>Pengiriman Seluruh Nusantara</span>
-                <span className="text-[#1474ed] font-normal">✓ Packaging Eksklusif</span>
-              </div>
-            </div>
-          </ScrollReveal>
+            </ScrollReveal>
+          ))}
         </div>
 
         {/* ========================================================
-            2. INTERACTIVE FAQ ACCORDION SECTION
+            2. INTERACTIVE FAQ ACCORDION (Smooth CSS Grid Transition)
            ======================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 items-start">
-          {/* Sisi Kiri: Judul FAQ */}
+        <div className="pt-14 sm:pt-16 border-t border-[#E2E8F0] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Left Sticky Header */}
           <div className="lg:col-span-4 lg:sticky lg:top-28">
             <ScrollReveal direction="left">
-              <div className="space-y-4">
-                <span className="text-[11px] uppercase tracking-wider text-[#1474ed] font-semibold">
-                  Pertanyaan Umum (FAQ)
-                </span>
-                <h3 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight leading-tight mt-1.5">
-                  Punya Pertanyaan Seputar Koleksi Jovique?
+              <div className="space-y-3">
+                <h3 className="text-2xl sm:text-3xl font-bold text-[#0B1324] tracking-[-0.02em] leading-tight">
+                  Pertanyaan yang Sering Diajukan
                 </h3>
-                <p className="text-sm text-[#475569] leading-relaxed font-normal">
-                  Berikut informasi lengkap mengenai pemesanan, panduan ukuran, jaminan orisinalitas, dan kenyamanan berbelanja di Jovique.
+                <p className="text-sm text-[#475569] leading-relaxed max-w-md">
+                  Informasi lengkap seputar pemesanan, metode pembayaran, jaminan orisinalitas, dan kebijakan penukaran ukuran di Jovique Official Store.
                 </p>
               </div>
             </ScrollReveal>
           </div>
 
-          {/* Sisi Kanan: Daftar Accordion FAQ */}
-          <div className="lg:col-span-8 space-y-3.5">
-            {FAQ_ITEMS.map((item, index) => {
+          {/* Right Accordion List */}
+          <div className="lg:col-span-8 space-y-3">
+            {FAQ_ITEMS.map((item) => {
               const isOpen = openId === item.id;
 
               return (
-                <ScrollReveal
+                <div
                   key={item.id}
-                  direction="up"
-                  delay={index * 60}
+                  className={`rounded-2xl border transition-[border-color,background-color,box-shadow] duration-200 ${
+                    isOpen
+                      ? "bg-white border-[#1474ED]/60 shadow-[0_8px_24px_-10px_rgba(20,116,237,0.16)]"
+                      : "bg-[#F8FAFC] border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
+                  }`}
                 >
+                  <button
+                    type="button"
+                    onClick={() => toggleItem(item.id)}
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-answer-${item.id}`}
+                    className="w-full min-h-[60px] text-left px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 cursor-pointer select-none"
+                  >
+                    <span className="text-[15px] sm:text-base font-semibold text-[#0B1324] tracking-[-0.01em] leading-snug">
+                      {item.question}
+                    </span>
+                    <span
+                      className={`shrink-0 w-9 h-9 rounded-xl border flex items-center justify-center transition-colors duration-200 ${
+                        isOpen
+                          ? "bg-[#0B2545] text-white border-[#0B2545]"
+                          : "bg-white text-[#475569] border-[#E2E8F0]"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <svg
+                        className={`w-4 h-4 transition-transform duration-250 ease-out ${
+                          isOpen ? "rotate-45" : "rotate-0"
+                        }`}
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                      </svg>
+                    </span>
+                  </button>
+
                   <div
-                    className={`bg-white rounded-xl border transition-all duration-300 overflow-hidden ${
-                      isOpen
-                        ? "border-[#1474ed] shadow-sm ring-1 ring-[#1474ed]/10"
-                        : "border-[#E2E8F0] hover:border-[#1474ed]/40"
+                    id={`faq-answer-${item.id}`}
+                    className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => toggleItem(item.id)}
-                      aria-expanded={isOpen}
-                      aria-controls={`faq-answer-${item.id}`}
-                      className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 focus:outline-none cursor-pointer select-none"
-                    >
-                      <span className="text-base sm:text-lg font-semibold text-[#0F172A] tracking-tight flex items-start sm:items-center">
-                        <span className="text-xs text-[#1474ed] mr-3 font-semibold shrink-0 mt-0.5 sm:mt-0">
-                          {String(index + 1).padStart(2, "0")}.
-                        </span>
-                        <span>{item.question}</span>
-                      </span>
-                      <span
-                        className={`shrink-0 w-8 h-8 rounded-full border flex items-center justify-center text-sm font-semibold transition-all duration-300 ${
-                          isOpen
-                            ? "bg-[#1474ed] text-white rotate-45 border-[#1474ed]"
-                            : "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] hover:bg-[#1474ed] hover:text-white"
-                        }`}
-                        aria-hidden="true"
-                      >
-                        +
-                      </span>
-                    </button>
-
-                    {/* Isi Jawaban Accordion */}
-                    <div
-                      id={`faq-answer-${item.id}`}
-                      className={`overflow-hidden transition-all duration-300 ease-out ${
-                        isOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
-                      }`}
-                    >
-                      <div className="px-5 pb-6 sm:px-6 sm:pb-7 pt-1 text-sm text-[#475569] leading-relaxed border-t border-[#F1F5F9] font-normal">
-                        {item.answer}
+                    <div className="overflow-hidden">
+                      <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-1 text-sm text-[#475569] leading-relaxed border-t border-[#F1F5F9]">
+                        <p className="pt-3 max-w-[68ch]">{item.answer}</p>
                       </div>
                     </div>
                   </div>
-                </ScrollReveal>
+                </div>
               );
             })}
           </div>
@@ -256,4 +252,3 @@ export default function HomeFaq({ className = "" }: { className?: string }) {
     </section>
   );
 }
-

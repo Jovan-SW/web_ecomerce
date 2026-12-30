@@ -138,10 +138,16 @@ export default async function ProductDetailPage(props: PageProps) {
       />
       <Suspense
         fallback={
-          <div className="min-h-screen bg-warm-canvas flex items-center justify-center py-20">
-            <div className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-white border border-[#e8e3ea] shadow-xs text-sm text-[#5b4257]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1474ed] animate-ping" />
-              <span>Memuat detail koleksi...</span>
+          <div className="min-h-screen bg-[#F8FAFC] py-8 sm:py-12 px-4 sm:px-6 lg:px-10">
+            <div className="max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+              <div className="lg:col-span-7 aspect-[3/4] rounded-2xl bg-[#E2E8F0] animate-shimmer" />
+              <div className="lg:col-span-5 space-y-5 animate-shimmer">
+                <div className="h-4 w-32 rounded bg-[#E2E8F0]" />
+                <div className="h-10 w-3/4 rounded-lg bg-[#E2E8F0]" />
+                <div className="h-8 w-44 rounded-lg bg-[#E2E8F0]" />
+                <div className="h-32 w-full rounded-2xl bg-[#F1F5F9]" />
+                <div className="h-12 w-full rounded-xl bg-[#E2E8F0]" />
+              </div>
             </div>
           </div>
         }

@@ -13,10 +13,12 @@ export default function ProfilePage() {
     <main className="min-h-[calc(100vh-80px)] bg-[#F8FAFC]">
       <Suspense
         fallback={
-          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex items-center justify-center">
-            <div className="flex items-center gap-3 text-sm text-[#64748B]">
-              <span className="w-3 h-3 rounded-full bg-[#1474ED] animate-ping" />
-              <span>Memuat data profil akun...</span>
+          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6 animate-shimmer">
+            <div className="h-52 rounded-2xl bg-white border border-[#E2E8F0]" />
+            <div className="h-11 w-80 max-w-full rounded-xl bg-[#E2E8F0]" />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 h-64 rounded-2xl bg-white border border-[#E2E8F0]" />
+              <div className="h-64 rounded-2xl bg-white border border-[#E2E8F0]" />
             </div>
           </div>
         }
