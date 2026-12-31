@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef, useTransition } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { SearchBar, ProductGrid, Button } from "@/components";
 import type { ProductWithDetails, Category } from "@/types/database";
 import { parseProductSortOption, type ProductSortOption } from "@/services/products";
-import { searchProducts, DEFAULT_TRENDING_KEYWORDS } from "@/utils/search";
+import {
+  searchProducts,
+  shouldSyncSearchInputFromUrl,
+  DEFAULT_TRENDING_KEYWORDS,
+} from "@/utils/search";
 
 export interface ProductsClientProps {
   initialProducts: ProductWithDetails[];
@@ -31,23 +35,30 @@ export default function ProductsClient({
   categories,
   initialQuery = "",
 }: ProductsClientProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const [, startTransition] = useTransition();
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selfDispatchedQueriesRef = useRef<Map<string, number>>(new Map());
 
   const urlQuery = searchParams.get("q") ?? "";
   const selectedCategory = searchParams.get("category") || "all";
   const selectedSort = parseProductSortOption(searchParams.get("sort"), "newest");
 
   const [searchQuery, setSearchQuery] = useState(urlQuery || initialQuery);
-  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
-  if (urlQuery !== prevUrlQuery) {
-    setPrevUrlQuery(urlQuery);
-    if (urlQuery !== searchQuery.trim()) {
+  const currentInputRef = useRef<string>(searchQuery);
+  currentInputRef.current = searchQuery;
+
+  useEffect(() => {
+    if (
+      shouldSyncSearchInputFromUrl({
+        urlQuery,
+        currentInput: currentInputRef.current,
+        selfDispatchedQueries: selfDispatchedQueriesRef.current,
+        hasPendingDebounce: debounceTimerRef.current !== null,
+      })
+    ) {
       setSearchQuery(urlQuery);
     }
-  }
+  }, [urlQuery]);
 
   useEffect(() => {
     return () => {
@@ -63,9 +74,16 @@ export default function ProductsClient({
       debounceTimerRef.current = null;
     }
 
-    const params = new URLSearchParams(searchParams.toString());
+    const baseSearch =
+      typeof window !== "undefined"
+        ? window.location.search
+        : searchParams.toString();
+    const currentWindowQ = new URLSearchParams(baseSearch).get("q") ?? "";
 
-    if (newQuery.trim()) params.set("q", newQuery.trim());
+    const params = new URLSearchParams(baseSearch);
+    const trimmedQuery = newQuery.trim();
+
+    if (trimmedQuery) params.set("q", trimmedQuery);
     else params.delete("q");
 
     if (newCat && newCat !== "all") params.set("category", newCat);
@@ -77,17 +95,22 @@ export default function ProductsClient({
     const queryString = params.toString();
     const newPath = queryString ? `/products?${queryString}` : "/products";
 
-    startTransition(() => {
-      router.replace(newPath, { scroll: false });
-    });
+    if (trimmedQuery !== currentWindowQ) {
+      selfDispatchedQueriesRef.current.set(trimmedQuery, Date.now() + 4000);
+    }
+
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", newPath);
+    }
   };
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       updateUrlParams(val, selectedCategory, selectedSort);
-    }, 250);
+    }, 300);
   };
 
   const handleSearchSubmit = (val: string) => {
@@ -110,12 +133,8 @@ export default function ProductsClient({
   };
 
   const handleResetFilters = () => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
     setSearchQuery("");
-    router.replace("/products", { scroll: false });
+    updateUrlParams("", "all", "newest");
   };
 
   const categoryCounts = useMemo(() => {

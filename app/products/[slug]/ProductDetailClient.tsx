@@ -645,7 +645,7 @@ export default function ProductDetailClient({
                   isLoading={isBuyingNow}
                   disabled={!canAddToCart}
                   onClick={handleBuyNow}
-                  className="border-[#0B2545] text-[#0B2545] hover:bg-[#0B2545] hover:text-white"
+                  className="border-[#0B2545] text-[#0B2545] hover:bg-[#0B2545]! hover:text-white!"
                 >
                   {isBuyingNow ? "Memproses..." : "Beli Langsung"}
                 </Button>

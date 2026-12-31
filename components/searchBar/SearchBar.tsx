@@ -63,6 +63,7 @@ const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
           }
         }
         if (e.key === "Escape" && isFocused) {
+          e.preventDefault();
           inputRef.current?.blur();
         }
       };
@@ -151,7 +152,8 @@ const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
 
           <input
             ref={setRefs}
-            type="search"
+            type="text"
+            inputMode="search"
             value={query}
             onChange={handleInputChange}
             onFocus={() => setIsFocused(true)}

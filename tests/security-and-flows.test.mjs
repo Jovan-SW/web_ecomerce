@@ -132,6 +132,54 @@ test("Search engine normalizes synonym keys, blocks punctuation-only match-all, 
   assert.equal(tasDescriptions.length, 1);
 });
 
+test("Search input URL sync ignores lagging self-dispatched URL updates so typed text never disappears", async () => {
+  const { shouldSyncSearchInputFromUrl } = await import("../utils/search.ts");
+
+  const selfDispatched = new Map();
+
+  // Scenario 1: User typed "ka", paused 250ms (dispatched ?q=ka), then continued typing "kaos hitam".
+  // When lagging URL transition resolves with urlQuery="ka", it MUST NOT overwrite "kaos hitam".
+  selfDispatched.set("ka", 1000 + 3000);
+  assert.equal(
+    shouldSyncSearchInputFromUrl({
+      urlQuery: "ka",
+      currentInput: "kaos hitam",
+      selfDispatchedQueries: selfDispatched,
+      hasPendingDebounce: false,
+      now: 1500,
+    }),
+    false
+  );
+  // Entry is consumed once seen
+  assert.equal(selfDispatched.has("ka"), false);
+
+  // Scenario 2: User cleared "kaos" (dispatched ?q="") and immediately started typing "sepatu".
+  // When lagging URL transition resolves with urlQuery="", it MUST NOT erase "sepatu"!
+  selfDispatched.set("", 2000 + 3000);
+  assert.equal(
+    shouldSyncSearchInputFromUrl({
+      urlQuery: "",
+      currentInput: "sepatu",
+      selfDispatchedQueries: selfDispatched,
+      hasPendingDebounce: true,
+      now: 2400,
+    }),
+    false
+  );
+
+  // Scenario 3: External navigation (e.g. Navbar search or Browser Back after TTL) SHOULD sync input
+  assert.equal(
+    shouldSyncSearchInputFromUrl({
+      urlQuery: "jaket kulit",
+      currentInput: "sepatu",
+      selfDispatchedQueries: selfDispatched,
+      hasPendingDebounce: false,
+      now: 6000,
+    }),
+    true
+  );
+});
+
 // Seam 3: Cart Validation & Stock Caps (utils/cart.ts)
 test("Cart helpers enforce positive integer qty, stock limits, and temp ID guard", async () => {
   const {
